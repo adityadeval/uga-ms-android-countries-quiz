@@ -52,14 +52,6 @@ public class ResultFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         Log.d(DEBUG_TAG, "onViewCreated ");
 
-        // Get the score from arguments
-        // int score = getArguments() != null ? getArguments().getInt(ARG_SCORE) : 0;
-        int score = ScoreManager.getTotalScore();
-        Log.d(DEBUG_TAG, "score: "+score);
-        // Display the score in a TextView
-        TextView scoreTextView = view.findViewById(R.id.scoreTextView);
-        scoreTextView.setText("Your Score: " + score);
-
         Button newQuizButton = view.findViewById(R.id.newQuizButton);
         newQuizButton.setOnClickListener(v -> navigateToQuizFragment(v));
 
@@ -69,6 +61,36 @@ public class ResultFragment extends Fragment {
         Button exitButton = view.findViewById(R.id.exitButton);
         exitButton.setOnClickListener(v -> navigateToExit(v));
     }
+
+    // The ViewPager2 resumes a page only when it becomes the current page. For the result page
+    // this is right after the final swipe, when all answers of the quiz have been recorded.
+    @Override
+    public void onResume() {
+        super.onResume();
+        Log.d(DEBUG_TAG, "onResume ");
+        View view = getView();
+        if (view == null) {
+            return;
+        }
+
+        int score = ScoreManager.getTotalScore();
+        Log.d(DEBUG_TAG, "score: "+score);
+        // Display the score in a TextView
+        TextView scoreTextView = view.findViewById(R.id.scoreTextView);
+        scoreTextView.setText("Your Score: " + score + " out of " + ScoreManager.getNumberOfQuestions());
+
+        TextView quizSummaryTextView = view.findViewById(R.id.quizSummaryTextView);
+        quizSummaryTextView.setText("You answered " + ScoreManager.getQuestionsAnswered()
+                + " out of " + ScoreManager.getNumberOfQuestions() + " questions.");
+
+        // Store the date and the score of the finished quiz in the database (only once per quiz;
+        // onResume() is called again after an orientation change or on returning to the app).
+        if (!ScoreManager.isResultSaved()) {
+            ScoreManager.setResultSaved(true);
+            new SplashScreen.QuizResultsTableWriter().execute(score);
+        }
+    }
+
     public void navigateToQuizFragment(View view) {
         // Intent to start MainActivity (which will host your QuizFragment)
 

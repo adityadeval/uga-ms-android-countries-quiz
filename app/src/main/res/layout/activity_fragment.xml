@@ -1,13 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The ScrollView lets the user reach both questions in landscape orientation,
+     where the page is taller than the screen. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:background="@drawable/quizbg"
-    android:id="@+id/fragment_quiz"
+    android:fillViewport="true"
     tools:context=".CountryQuizFragment">
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingBottom="20dp"
+    android:id="@+id/fragment_quiz">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -52,11 +60,6 @@
                 android:layout_height="wrap_content"
                 android:text="RadioButton" />
 
-            <RadioButton
-                android:id="@+id/radioButton4"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="RadioButton" />
         </RadioGroup>
     </LinearLayout>
 
@@ -112,3 +115,5 @@
     </LinearLayout>
 
 </LinearLayout>
+
+</ScrollView>

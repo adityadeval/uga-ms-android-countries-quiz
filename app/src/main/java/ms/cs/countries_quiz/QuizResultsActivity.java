@@ -42,6 +42,10 @@ public class QuizResultsActivity extends AppCompatActivity {
         protected void onPostExecute(List<QuizResults> list_QuizResults) {
             super.onPostExecute(list_QuizResults);
 
+            // Same padding as the cells of the header row (8dp), so the columns line up
+            int padding = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 8,
+                    getResources().getDisplayMetrics());
+
             // Add data rows
             for (QuizResults quizresults : list_QuizResults) {
                 TableRow row = new TableRow(QuizResultsActivity.this);
@@ -50,15 +54,18 @@ public class QuizResultsActivity extends AppCompatActivity {
 
                 TextView quizidView = new TextView(QuizResultsActivity.this);
                 quizidView.setText(String.valueOf(quizresults.getQuizId()));
+                quizidView.setPadding(padding, padding, padding, padding);
                 row.addView(quizidView);
 
                 TextView quizdateView = new TextView(QuizResultsActivity.this);
                 quizdateView.setText(quizresults.getQuizDate());
+                quizdateView.setPadding(padding, padding, padding, padding);
                 row.addView(quizdateView);
 
                 TextView quizscoreView = new TextView(QuizResultsActivity.this);
                 int score = quizresults.getQuizScore();
                 quizscoreView.setText(String.valueOf(score));
+                quizscoreView.setPadding(padding, padding, padding, padding);
                 row.addView(quizscoreView);
 
                 // Add the TableRow to the TableLayout.

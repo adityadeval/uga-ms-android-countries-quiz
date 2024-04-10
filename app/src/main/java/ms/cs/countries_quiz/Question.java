@@ -15,6 +15,8 @@ public class Question {
     private List<String> incorrectNeighbors;
     private String continentQuestionText;
     private String neighborQuestionText;
+    // Answer choices of this question in the order in which they are shown (null until first shown).
+    private List<String> options;
 
     public Question(String countryName, String correctContinent) {
         this.countryName = countryName;
@@ -86,9 +88,16 @@ public class Question {
     }
 
     public void setIncorrectNeighbors(String incorrectNeighbor) {
-        if (!incorrectContinents.contains(incorrectNeighbor)) {
+        if (!incorrectNeighbors.contains(incorrectNeighbor)) {
             incorrectNeighbors.add(incorrectNeighbor);
         }
     }
-}
 
+    public List<String> getOptions() {
+        return options;
+    }
+
+    public void setOptions(List<String> options) {
+        this.options = options;
+    }
+}

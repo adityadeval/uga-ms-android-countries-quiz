@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The ScrollView lets the user reach all three buttons in landscape orientation. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:background="@drawable/quizbg"
-    tools:context=".ResultFragment"
+    android:fillViewport="true"
+    tools:context=".ResultFragment">
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
     android:id="@+id/fragment_result"
     android:padding="50dp">
 
@@ -69,3 +75,5 @@
         android:layout_marginTop="16dp"/>
 
 </LinearLayout>
+
+</ScrollView>

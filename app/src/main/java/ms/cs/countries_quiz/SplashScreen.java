@@ -23,6 +23,11 @@ public class SplashScreen extends AppCompatActivity {
     private List<Continents> arr_Continents;
     private List<Neighbours> arr_Neighbours;
     private List<QuizResults> arr_QuizResults;
+    // False while the corresponding CSV file is still being written into the database.
+    // Static, so a file is not loaded a second time if the activity is re-created meanwhile
+    // (for example on an orientation change).
+    private static boolean continentsLoaded = true;
+    private static boolean neighboursLoaded = true;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -43,13 +48,17 @@ public class SplashScreen extends AppCompatActivity {
             boolean continentsTableExists = dbHelper.doesTableExist(db, "continents_table");
             boolean neighboursTableExists = dbHelper.doesTableExist(db, "neighbours_table");
 
-            // Only execute tasks if both tables doesn't exist
-            if (continentsTableExists) {
-                Log.d( DEBUG_TAG, "continents_table exists" );
+            // The tables are created together with the database (DBHelper.onCreate), so on the
+            // first execution they exist but are empty. The CSV files are loaded only then;
+            // on the second and subsequent executions the existing data is used.
+            if (continentsLoaded && continentsTableExists && dbHelper.isTableEmpty(db, "continents_table")) {
+                Log.d( DEBUG_TAG, "continents_table is empty" );
+                continentsLoaded = false;
                 new SplashScreen.ContinentsTableWriter().execute();
             }
-            if(neighboursTableExists){
-                Log.d( DEBUG_TAG, "neighbours_table exists" );
+            if (neighboursLoaded && neighboursTableExists && dbHelper.isTableEmpty(db, "neighbours_table")) {
+                Log.d( DEBUG_TAG, "neighbours_table is empty" );
+                neighboursLoaded = false;
                 new SplashScreen.NeighboursTableWriter().execute();
             }
 
@@ -79,6 +88,7 @@ public class SplashScreen extends AppCompatActivity {
         protected void onPostExecute( Void aVoid) {
         //    Toast.makeText(SplashScreen.this, "Table continents has been created", Toast.LENGTH_LONG).show();
      //       dataManager_obj.close();
+            continentsLoaded = true;
             Log.d( DEBUG_TAG, "Contents of country_continent.csv file added to DB" );
         }
     }
@@ -93,6 +103,7 @@ public class SplashScreen extends AppCompatActivity {
         protected void onPostExecute( Void aVoid) {
         //    Toast.makeText(SplashScreen.this, "Table neighbours has been created", Toast.LENGTH_SHORT).show();
       //      dataManager_obj.close();
+            neighboursLoaded = true;
             Log.d( DEBUG_TAG, "Contents of country_neighbours.csv file added to DB" );
         }
     }
@@ -160,6 +171,13 @@ public class SplashScreen extends AppCompatActivity {
     public void navigateToQuizFragment(View view) {
         // Intent to start MainActivity (which will host your QuizFragment)
 
+        // A quiz needs the countries in the database. On the very first execution they are
+        // still being loaded from the CSV files for a few seconds.
+        if (!continentsLoaded || !neighboursLoaded) {
+            Toast.makeText(this, "Loading countries, please try again in a moment", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         Intent intent = new Intent(this, MainActivity.class);
         startActivity(intent);
 
@@ -172,9 +190,8 @@ public class SplashScreen extends AppCompatActivity {
         Log.d(DEBUG_TAG, "navigateToResultsFragment");
         Intent intent = new Intent(this, QuizResultsActivity.class);
         startActivity(intent);
-
-        // Finish this activity so it's removed from the back stack
-        finish();
+        // This activity is not finished here, so the user returns to it from the score board
+        // and can start a quiz.
     }
 
     public void navigateToExit(View view) {

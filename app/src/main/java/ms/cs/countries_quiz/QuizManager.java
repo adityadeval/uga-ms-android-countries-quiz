@@ -73,7 +73,8 @@ public class QuizManager {
             Question neighborQuestion = new Question(countryName, getNeighborsForCountry(countryName));
             List<String> correctNeighbor = neighborQuestion.getCorrectNeighbor();
             for (String neighbor : getAllNeighbors()) {
-                if (!correctNeighbor.contains(neighbor)) {
+                // A wrong choice must not be a real neighbor, nor the country itself
+                if (!correctNeighbor.contains(neighbor) && !neighbor.equals(countryName)) {
                     neighborQuestion.setIncorrectNeighbors(neighbor);
                 }
             }

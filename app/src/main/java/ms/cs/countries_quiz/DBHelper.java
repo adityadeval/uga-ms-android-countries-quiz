@@ -2,6 +2,7 @@ package ms.cs.countries_quiz;
 
 import android.content.Context;
 import android.database.Cursor;
+import android.database.DatabaseUtils;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.util.Log;
@@ -131,6 +132,11 @@ public class DBHelper extends SQLiteOpenHelper {
             }
         }
         return exists;
+    }
+
+    // Tells if the given table has no rows yet, i.e. its CSV file has not been loaded so far.
+    public boolean isTableEmpty(SQLiteDatabase db, String tableName) {
+        return DatabaseUtils.queryNumEntries(db, tableName) == 0;
     }
 
 }

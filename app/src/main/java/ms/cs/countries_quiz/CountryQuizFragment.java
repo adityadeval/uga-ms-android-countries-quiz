@@ -9,12 +9,9 @@ import android.view.ViewGroup;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
-import androidx.fragment.app.FragmentManager;
-import androidx.fragment.app.FragmentTransaction;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,37 +21,46 @@ import java.util.Random;
 
 public class CountryQuizFragment extends Fragment {
     public static final String DEBUG_TAG = "CountryQuizFragment";
-    private static Context context = null;
+    public static final String NO_NEIGHBORS = "No neighbors";
+    private static final String[] OPTION_LABELS = {"A", "B", "C", "D"};
 
-    private QuizManager quizManager_obj;
-    private Quiz quiz_obj;
-    private Question question_obj;
-    private Map<String,List> quizQuestionsMap;
-    private static List<Question> quizQuestions;
+    // Questions of the current quiz. They are created once per quiz by startNewQuiz() and are
+    // static, so every page of the ViewPager2 shows a question of the same quiz, also after
+    // its fragment has been destroyed and re-created.
     private static List<Question> continentQuizQuestions;
     private static List<Question> neighborQuizQuestions;
     private int questionNumber;
-    int neighbor_score;
-    int continent_score;
-    int finalScore;
-    private String neighborAnswer;
 
-    public CountryQuizFragment(Context context) {
-        Log.d( DEBUG_TAG, "Inside Constructor" );
-        this.context = context;
-        this.quizManager_obj = new QuizManager(this.context);
-        this.question_obj = new Question(this.context);
-        this.quiz_obj = new Quiz();
-        this.quizQuestions = new ArrayList<>();
-        this.continentQuizQuestions = new ArrayList<>();
-        this.neighborQuizQuestions = new ArrayList<>();
-        this.quizQuestionsMap = this.quizManager_obj.startNewQuiz();
+    public CountryQuizFragment() {
+        // Required empty public constructor
+    }
+
+    // Selects the 6 countries of a new quiz and creates their questions.
+    // This reads the database, so it must not be called on the main UI thread.
+    public static void startNewQuiz(Context context) {
+        Log.d( DEBUG_TAG, "startNewQuiz" );
+        QuizManager quizManager_obj = new QuizManager(context);
+        Map<String,List> quizQuestionsMap = quizManager_obj.startNewQuiz();
         continentQuizQuestions = quizQuestionsMap.get("continent");
         neighborQuizQuestions = quizQuestionsMap.get("neighbor");
+        ScoreManager.resetScore();
+    }
+
+    // Discards the current quiz (a partial quiz is never stored in the database).
+    public static void discardQuiz() {
+        continentQuizQuestions = null;
+        neighborQuizQuestions = null;
+    }
+
+    // Tells if the questions of a quiz are available, i.e. a quiz can be shown or continued.
+    public static boolean isQuizInProgress() {
+        return continentQuizQuestions != null && neighborQuizQuestions != null
+                && continentQuizQuestions.size() == ScoreManager.NO_OF_COUNTRIES
+                && neighborQuizQuestions.size() == ScoreManager.NO_OF_COUNTRIES;
     }
 
     public static CountryQuizFragment newInstance(int questionNumber) {
-        CountryQuizFragment fragment = new CountryQuizFragment(context);
+        CountryQuizFragment fragment = new CountryQuizFragment();
         Bundle args = new Bundle();
         args.putInt("questionNumber", questionNumber);
         fragment.setArguments(args);
@@ -65,10 +71,10 @@ public class CountryQuizFragment extends Fragment {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        Log.d( DEBUG_TAG, "onCreate, getArguments:"+questionNumber );
         if (getArguments() != null) {
             questionNumber = getArguments().getInt("questionNumber");
         }
+        Log.d( DEBUG_TAG, "onCreate, getArguments:"+questionNumber );
     }
 
     @Override
@@ -76,9 +82,6 @@ public class CountryQuizFragment extends Fragment {
                              Bundle savedInstanceState) {
         Log.d( DEBUG_TAG, "onCreateView" );
         View rootView = inflater.inflate(R.layout.activity_fragment, container, false);
-
-        // Initialize userAnswer as empty string
-        neighborAnswer = "";
 
         return rootView;
     }
@@ -93,175 +96,153 @@ public class CountryQuizFragment extends Fragment {
         TextView question2TextView = view.findViewById(R.id.textView4);
         RadioGroup radioGroup2 = view.findViewById(R.id.radioGroup2);
 
-        if (continentQuizQuestions != null && questionNumber >= 0 && questionNumber < continentQuizQuestions.size()) {
-            Log.d(DEBUG_TAG, "continentQuizQuestions inside: " + continentQuizQuestions);
-            Log.d(DEBUG_TAG, "questionNumber: " + questionNumber);
-            quizQuestions.addAll(continentQuizQuestions);
-            Question question_obj = continentQuizQuestions.get(questionNumber);
-            String questionText = question_obj.getContinentQuestionText();
-            question1TextView.setText(questionText);
+        if (!isQuizInProgress() || questionNumber < 0 || questionNumber >= continentQuizQuestions.size()) {
+            return;
+        }
 
+        Log.d(DEBUG_TAG, "questionNumber: " + questionNumber);
+        Question continentQuestion = continentQuizQuestions.get(questionNumber);
+        question1TextView.setText(continentQuestion.getContinentQuestionText());
+
+        // The answer choices of a question are selected and shuffled only once, the first time
+        // the question is shown, so they stay the same when the user swipes back to the page
+        // or rotates the device.
+        if (continentQuestion.getOptions() == null) {
             // Get the correct continent and incorrect continents for the current question
-            String correctContinent = question_obj.getCorrectContinent();
-            List<String> incorrectContinents = question_obj.getIncorrectContinents();
+            String correctContinent = continentQuestion.getCorrectContinent();
+            List<String> incorrectContinents = new ArrayList<>(continentQuestion.getIncorrectContinents());
 
-            // Create a list of all options (3 incorrect + 1 correct) and shuffle it
+            // Create a list of all options (2 incorrect + 1 correct) and shuffle it
             List<String> allOptions = new ArrayList<>();
             Random random = new Random();
 
-            // Add 3 random incorrect neighbors
-            for (int i = 0; i < 3 && i < incorrectContinents.size(); i++) {
+            // Add 2 random incorrect continents
+            for (int i = 0; i < 2 && !incorrectContinents.isEmpty(); i++) {
                 int randomIndex = random.nextInt(incorrectContinents.size());
                 allOptions.add(incorrectContinents.get(randomIndex));
                 incorrectContinents.remove(randomIndex);  // Avoid repeating options
             }
             allOptions.add(correctContinent);
             Collections.shuffle(allOptions);
-
-            // Set the radio button texts based on the shuffled list
-            if (allOptions.size() >= 4) {
-                ((RadioButton) radioGroup1.getChildAt(0)).setText(allOptions.get(0));
-                ((RadioButton) radioGroup1.getChildAt(1)).setText(allOptions.get(1));
-                ((RadioButton) radioGroup1.getChildAt(2)).setText(allOptions.get(2));
-                ((RadioButton) radioGroup1.getChildAt(3)).setText(allOptions.get(3));
-            }
+            continentQuestion.setOptions(allOptions);
         }
+        List<String> continentOptions = continentQuestion.getOptions();
+        showOptions(radioGroup1, continentOptions, ScoreManager.getContinentAnswer(questionNumber));
         // Creating and displaying first question is done at this point
+
         radioGroup1.setOnCheckedChangeListener((group, checkedId) -> {
-            RadioButton checked_rb_que1 = getView().findViewById(checkedId);
-            String continentAnswer = "";
-            continentAnswer  = checked_rb_que1.getText().toString();
+            RadioButton checked_rb_que1 = group.findViewById(checkedId);
+            if (checked_rb_que1 == null || !checked_rb_que1.isChecked()) {
+                return;
+            }
+            String continentAnswer = continentOptions.get(group.indexOfChild(checked_rb_que1));
             Log.d(DEBUG_TAG, "before calc continentAnswer: "+continentAnswer);
-            continent_score = calculateScore_continent(continentAnswer);
-            Log.d("DEBUG_TAG", "Storing Continent question score to DB : " + continent_score);
-            ScoreManager.addScore(continent_score);
-         //   saveScoreToDatabase(continent_score);
-            // Logic to save the selected radio button
-            // For example, save the checkedId or associated data in the fragment's instance variables or shared preferences, or any persistent storage you prefer.
+            int continent_score = calculateScore_continent(continentAnswer);
+            // The selected answer and its score are kept in ScoreManager (not in the fragment),
+            // so they are not lost when this page is destroyed.
+            ScoreManager.recordContinentAnswer(questionNumber, continentAnswer, continent_score);
         });
 
-        if (neighborQuizQuestions != null && questionNumber >= 0 && questionNumber < neighborQuizQuestions.size()) {
-            Log.d(DEBUG_TAG, "neighborQuizQuestions inside: " + neighborQuizQuestions);
-            Log.d(DEBUG_TAG, "questionNumber: " + questionNumber);
-            quizQuestions.addAll(neighborQuizQuestions);
-            Question question_obj = neighborQuizQuestions.get(questionNumber);
-            String questionText = question_obj.getNeighborQuestionText();
-            Log.d(DEBUG_TAG, "questionText: " + questionText);
-            question2TextView.setText(questionText);
+        Question neighborQuestion = neighborQuizQuestions.get(questionNumber);
+        String questionText = neighborQuestion.getNeighborQuestionText();
+        Log.d(DEBUG_TAG, "questionText: " + questionText);
+        question2TextView.setText(questionText);
 
-            // Get the correct continent and incorrect continents for the current question
-            List<String> correctNeighbors = question_obj.getCorrectNeighbor();
-            List<String> incorrectNeighbors = question_obj.getIncorrectNeighbors();
+        if (neighborQuestion.getOptions() == null) {
+            // Get the correct neighbors and incorrect neighbors for the current question
+            List<String> correctNeighbors = neighborQuestion.getCorrectNeighbor();
+            List<String> incorrectNeighbors = new ArrayList<>(neighborQuestion.getIncorrectNeighbors());
+            boolean hasNeighbors = correctNeighbors != null && !correctNeighbors.isEmpty();
 
             Log.d(DEBUG_TAG, "correctNeighbors: " + correctNeighbors);
-            Log.d(DEBUG_TAG, "incorrectNeighbors: " + incorrectNeighbors);
 
-            // Create a list of all options (3 incorrect + 1 correct) and shuffle it
+            // Create a list of all options: 3 countries and "No neighbors".
+            // If the country has neighbors, one of the 3 countries is a correct neighbor.
             List<String> allOptions = new ArrayList<>();
             Random random = new Random();
 
-            // Add 3 random incorrect neighbors
-            for (int i = 0; i < 3 && i < incorrectNeighbors.size(); i++) {
+            // Add random incorrect neighbors
+            int noOfIncorrect = hasNeighbors ? 2 : 3;
+            for (int i = 0; i < noOfIncorrect && !incorrectNeighbors.isEmpty(); i++) {
                 int randomIndex = random.nextInt(incorrectNeighbors.size());
                 allOptions.add(incorrectNeighbors.get(randomIndex));
                 incorrectNeighbors.remove(randomIndex);  // Avoid repeating options
             }
 
             // Add one correct neighbor if available
-            if (correctNeighbors != null && !correctNeighbors.isEmpty()) {
+            if (hasNeighbors) {
                 int correctIndex = random.nextInt(correctNeighbors.size());
                 allOptions.add(correctNeighbors.get(correctIndex));
-            }else{
-                allOptions.add("No neighbors");
             }
+            allOptions.add(NO_NEIGHBORS);
             Log.d(DEBUG_TAG, "allOptions: " + allOptions);
             // Shuffle the options
             Collections.shuffle(allOptions);
-
-            // Set the radio button texts based on the shuffled list
-            if (allOptions.size() >= 4) {
-                ((RadioButton) radioGroup2.getChildAt(0)).setText(allOptions.get(0));
-                ((RadioButton) radioGroup2.getChildAt(1)).setText(allOptions.get(1));
-                ((RadioButton) radioGroup2.getChildAt(2)).setText(allOptions.get(2));
-                ((RadioButton) radioGroup2.getChildAt(3)).setText(allOptions.get(3));
-            }
+            neighborQuestion.setOptions(allOptions);
         }
+        List<String> neighborOptions = neighborQuestion.getOptions();
+        showOptions(radioGroup2, neighborOptions, ScoreManager.getNeighborAnswer(questionNumber));
 
         radioGroup2.setOnCheckedChangeListener((group, checkedId) -> {
-            RadioButton checked_rb_que2 = getView().findViewById(checkedId);
-            String neighborAnswer = "";
-            neighborAnswer  = checked_rb_que2.getText().toString();
+            RadioButton checked_rb_que2 = group.findViewById(checkedId);
+            if (checked_rb_que2 == null || !checked_rb_que2.isChecked()) {
+                return;
+            }
+            String neighborAnswer = neighborOptions.get(group.indexOfChild(checked_rb_que2));
             Log.d(DEBUG_TAG, "before calc neighborAnswer: "+neighborAnswer);
-            neighbor_score = calculateScore_neighbor(neighborAnswer);
-            Log.d("DEBUG_TAG", "Storing Neighbor question score to DB : " + neighbor_score);
-          //  saveScoreToDatabase(neighbor_score);
-            // Logic to save the selected radio button
-            // For example, save the checkedId or associated data in the fragment's instance variables or shared preferences, or any persistent storage you prefer.
+            int neighbor_score = calculateScore_neighbor(neighborAnswer);
+            ScoreManager.recordNeighborAnswer(questionNumber, neighborAnswer, neighbor_score);
         });
-
-        //finalScore = continent_score + neighbor_score;
-        ScoreManager.addScore(neighbor_score);
-        //saveScoreToDatabase(finalScore);
     }
-    // Method to calculate the quiz score for continent questions
+
+    // Sets the radio button texts (labeled A, B, C, ...) based on the given list of options and
+    // selects the answer that was already given for this question, if any.
+    private void showOptions(RadioGroup radioGroup, List<String> options, String selectedAnswer) {
+        for (int i = 0; i < radioGroup.getChildCount(); i++) {
+            RadioButton radioButton = (RadioButton) radioGroup.getChildAt(i);
+            if (i < options.size()) {
+                radioButton.setText(OPTION_LABELS[i] + ". " + options.get(i));
+                if (options.get(i).equals(selectedAnswer)) {
+                    radioButton.setChecked(true);
+                }
+            } else {
+                radioButton.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    // Method to calculate the score of the continent question shown on this page
     private int calculateScore_continent(String continentAnswer) {
         Log.d(DEBUG_TAG, "calculateScore_continent");
         int score = 0;
-        Log.d(DEBUG_TAG, "continentQuizQuestions: "+continentQuizQuestions);
-        for (Question question : continentQuizQuestions) {
-            Log.d(DEBUG_TAG, "Inside for loop");
-            if (question.getCorrectContinent().equals(continentAnswer)) {
-                Log.d("DEBUG_TAG", "Correct answer is " + question.getCorrectContinent() + "Selected answer" + continentAnswer);
-                score++;
-                Log.d(DEBUG_TAG, "score: "+score);
-                break;
-            }
+        Question question = continentQuizQuestions.get(questionNumber);
+        if (question.getCorrectContinent().equals(continentAnswer)) {
+            Log.d("DEBUG_TAG", "Correct answer is " + question.getCorrectContinent() + "Selected answer" + continentAnswer);
+            score++;
         }
         Log.d(DEBUG_TAG, "score: "+score);
         return score;
     }
 
-    // Method to calculate the quiz score for neighbor questions
+    // Method to calculate the score of the neighbor question shown on this page
     private int calculateScore_neighbor(String neighborAnswer) {
         Log.d(DEBUG_TAG, "calculateScore_neighbor");
         int score = 0;
-        for (Question question : neighborQuizQuestions) {
-            if (question.getCorrectNeighbor().contains(neighborAnswer)) {
+        Question question = neighborQuizQuestions.get(questionNumber);
+        List<String> correctNeighbors = question.getCorrectNeighbor();
+        if (correctNeighbors == null || correctNeighbors.isEmpty()) {
+            // The country has no neighbors
+            if (NO_NEIGHBORS.equals(neighborAnswer)) {
                 score++;
             }
+        } else if (correctNeighbors.contains(neighborAnswer)) {
+            score++;
         }
         Log.d(DEBUG_TAG, "score: "+score);
         return score;
     }
 
-    /*
-    // Add this method to navigate to the result fragment
-    private void navigateToResultFragment(int score) {
-        Log.d(DEBUG_TAG, "navigateToResultFragment");
-        // Create a new instance of the ResultFragment
-        ResultFragment resultFragment = ResultFragment.newInstance(score);
-
-        // Get the FragmentManager and start a transaction
-        FragmentManager fragmentManager = requireActivity().getSupportFragmentManager();
-        FragmentTransaction transaction = fragmentManager.beginTransaction();
-
-        // Replace the current fragment with the result fragment
-        transaction.replace(R.id.fragment_quiz, resultFragment);
-
-        // Add the transaction to the back stack and commit
-        transaction.addToBackStack(null);
-        transaction.commit();
-    }
-
-     */
-
     public static int getNumberOfQuestions() {
-        Log.d( DEBUG_TAG, "getNumberOfQuestions, quizQuestions: "+quizQuestions );
-        return quizQuestions != null ? quizQuestions.size() : 0;
-    }
-
-    private void saveScoreToDatabase(int score) {
-        // Call AsyncTask to save the score
-        new SplashScreen.QuizResultsTableWriter().execute(score);
+        return continentQuizQuestions != null ? continentQuizQuestions.size() : 0;
     }
 }
